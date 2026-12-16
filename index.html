@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-Hans"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow,noarchive,noimageindex"><meta name="theme-color" content="#ebe7de">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none';base-uri 'none';connect-src 'self' blob: data:;img-src blob: data:;style-src 'unsafe-inline' blob:;script-src 'sha256-PAZCmcFncQuZjZwNfYw6VHjVNVecly1yVfATcdszVzQ=' blob:;worker-src blob:;form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';base-uri 'none';connect-src 'self' blob: data:;img-src blob: data:;style-src 'unsafe-inline' blob:;script-src 'sha256-dgxdAOTrEd7IVnjx7ukgz39jkX1IDQa/zYWh5MoiPp4=' blob:;worker-src blob:;form-action 'none'">
 <link rel="icon" href="data:,"><title>私人漫游</title>
 <style>
 *{box-sizing:border-box}body{background:#ebe7de;color:#332f28;margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;font:15px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;text-align:center}
@@ -24,11 +24,13 @@ p{color:#726b60;font-size:14px;margin:0}svg{width:42px;height:42px;stroke:curren
   const response=await fetch('./scene.bin',{referrerPolicy:'no-referrer'});
   if(!response.ok)throw Error();
   const size=Number(response.headers.get('Content-Length'));
-  if(response.body?.getReader && size){
-   const buf=new Uint8Array(size);let i=0;const rd=response.body.getReader();
-   while(true){const {value,done}=await rd.read();if(done)break;buf.set(value,i);i+=value.length;line.style.width=(9+i/size*77)+'%'}
-   if(i!==size)throw Error();encrypted=buf;
+  if(response.body?.getReader){
+   const parts=[];let i=0;const rd=response.body.getReader();
+   while(true){const {value,done}=await rd.read();if(done)break;parts.push(value);i+=value.byteLength;line.style.width=(9+Math.min(1,i/(size||8200000))*77)+'%'}
+   encrypted=new Uint8Array(i);let p=0;
+   for(const part of parts){encrypted.set(part,p);p+=part.byteLength}
   }else encrypted=new Uint8Array(await response.arrayBuffer());
+  if(encrypted.byteLength<28)throw Error();
  }catch{return error('加载中断','请检查网络，稍后刷新页面。')}
  let bytes;
  try{
