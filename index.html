@@ -1,0 +1,85 @@
+<!doctype html><html lang="zh-Hans"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow,noarchive,noimageindex"><meta name="theme-color" content="#ebe7de">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';base-uri 'none';connect-src 'self' blob: data:;img-src blob: data:;style-src 'unsafe-inline' blob:;script-src 'sha256-PAZCmcFncQuZjZwNfYw6VHjVNVecly1yVfATcdszVzQ=' blob:;worker-src blob:;form-action 'none'">
+<link rel="icon" href="data:,"><title>私人漫游</title>
+<style>
+*{box-sizing:border-box}body{background:#ebe7de;color:#332f28;margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;font:15px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;text-align:center}
+main{max-width:355px;margin:0 28px}h1{font-size:23px;font-weight:550;letter-spacing:.06em;margin:18px 0 6px}
+p{color:#726b60;font-size:14px;margin:0}svg{width:42px;height:42px;stroke:currentColor;fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.bar{display:none;margin:22px auto;width:162px;background:#d9d3c9;border-radius:2px;height:3px;overflow:hidden}
+.bar i{display:block;height:100%;background:#645848;width:9%;transition:width .3s}
+</style></head><body><main>
+<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="6" y="14" width="20" height="15" rx="3"/><path d="M10 14v-5a6 6 0 0 1 12 0v5m-6 6v3"/></svg>
+<h1>私人漫游</h1><p>请用包含访问密钥的完整链接打开，或扫描专属二维码。</p><div class="bar"><i></i></div></main>
+<script>(async()=>{
+ const hash=location.hash.slice(1);
+ if(!hash){addEventListener('hashchange',()=>location.reload());return}
+ const title=document.querySelector('h1'),note=document.querySelector('p'),bar=document.querySelector('.bar'),line=bar.querySelector('i');
+ const error=(t,m)=>{title.textContent=t;note.textContent=m;bar.style.display='none'};
+ if(!window.crypto?.subtle)return error('请用安全连接打开','请在 Safari 或 Chrome 中打开 HTTPS 完整链接。');
+ title.textContent='正在打开漫游';note.textContent='正在加载加密文件';bar.style.display='block';
+ let encrypted;
+ try{
+  if(!/^[A-Za-z0-9_-]{43}$/.test(hash))return error('链接不完整','请重新扫描专属二维码。');
+  const response=await fetch('./scene.bin',{referrerPolicy:'no-referrer'});
+  if(!response.ok)throw Error();
+  const size=Number(response.headers.get('Content-Length'));
+  if(response.body?.getReader && size){
+   const buf=new Uint8Array(size);let i=0;const rd=response.body.getReader();
+   while(true){const {value,done}=await rd.read();if(done)break;buf.set(value,i);i+=value.length;line.style.width=(9+i/size*77)+'%'}
+   if(i!==size)throw Error();encrypted=buf;
+  }else encrypted=new Uint8Array(await response.arrayBuffer());
+ }catch{return error('加载中断','请检查网络，稍后刷新页面。')}
+ let bytes;
+ try{
+  const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(hash.replace(/-/g,'+').replace(/_/g,'/')+'='),x=>x.charCodeAt(0)),{name:'AES-GCM'},false,['decrypt']);
+  bytes=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:encrypted.subarray(0,12)},key,encrypted.subarray(12)));
+ }catch{return error('访问密钥不匹配','请用原来的完整链接或二维码重新打开。')}
+ try{
+  note.textContent='正在准备三维场景';line.style.width='100%';
+  const dec=new TextDecoder(),len=new DataView(bytes.buffer).getUint32(0,true);
+  const manifest=JSON.parse(dec.decode(bytes.subarray(4,4+len))),urls=Object.create(null);
+  let pos=4+len,html='';
+  for(const [name,type,n] of manifest){
+   const slice=bytes.subarray(pos,pos+n);pos+=n;
+   if(name==='index.html')html=dec.decode(slice);
+   else urls[name]=URL.createObjectURL(new Blob([slice],{type}));
+  }
+  if(pos!==bytes.length||!html||!urls['app.js'])throw Error();
+  globalThis.roomFiles=urls;
+  html=html.replace(/<script defer src="\.\/app\.js"><\/script>/,'').replace(/"\.\/(assets\/mark\.svg|assets\/plan\.svg|room\.css)"/g,(_,k)=>'"'+urls[k]+'"');
+  const page=new DOMParser().parseFromString(html,'text/html');
+  const style=page.querySelector('link[rel=stylesheet]');if(style)style.remove();
+  const css=document.createElement('link');css.rel='stylesheet';css.href=urls['room.css'];
+  await new Promise((ok,no)=>{css.onload=ok;css.onerror=no;document.head.append(css)});
+  document.title=page.title;
+  document.querySelector('link[rel=icon]').href=urls['assets/mark.svg'];
+  document.querySelector('style').remove();
+  document.body.replaceChildren(...page.body.childNodes);
+  const app=document.createElement('script');app.src=urls['app.js'];document.body.append(app);
+ }catch{error('未能打开场景','请使用新版 Safari 或 Chrome 重新打开链接。')}
+})();
+</script>
+<!-- The MIT License
+
+Copyright © 2010-2025 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+ -->
+</body></html>
